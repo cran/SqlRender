@@ -32,9 +32,9 @@ oracle,"DATEADD(m,@months,@date)","ADD_MONTHS(@date, @months)"
 oracle,"DATEADD(year,@years,@date)","ADD_MONTHS(@date, 12 * @years)"
 oracle,"DATEADD(yyyy,@years,@date)","ADD_MONTHS(@date, 12 * @years)"
 oracle,"DATEADD(yy,@years,@date)","ADD_MONTHS(@date, 12 * @years)"
-oracle,"DATEDIFF(second,@start, @end)","EXTRACT(SECOND FROM (@end - @start))"
-oracle,"DATEDIFF(minute,@start, @end)","EXTRACT(MINUTE FROM (@end - @start))"
-oracle,"DATEDIFF(hour,@start, @end)","EXTRACT(HOUR FROM (@end - @start))"
+oracle,"DATEDIFF(second,@start, @end)","ROUND((CAST(@end AS DATE) - CAST(@start AS DATE)) * 86400)"
+oracle,"DATEDIFF(minute,@start, @end)","ROUND((TRUNC(CAST(@end AS DATE), 'MI') - TRUNC(CAST(@start AS DATE), 'MI')) * 1440)"
+oracle,"DATEDIFF(hour,@start, @end)","ROUND((TRUNC(CAST(@end AS DATE), 'HH24') - TRUNC(CAST(@start AS DATE), 'HH24')) * 24)"
 oracle,"DATEDIFF(day,@start, @end)",CEIL(CAST(@end AS DATE) - CAST(@start AS DATE))
 oracle,"DATEDIFF(dd,@start, @end)",CEIL(CAST(@end AS DATE) - CAST(@start AS DATE))
 oracle,"DATEDIFF(d,@start, @end)",CEIL(CAST(@end AS DATE) - CAST(@start AS DATE))
@@ -124,6 +124,8 @@ oracle,#@([^\s]+)table.@([^\s]+)field,%session_id%@table.@field
 oracle,"DROP TABLE IF EXISTS #@table;",BEGIN\n  EXECUTE IMMEDIATE 'TRUNCATE TABLE %temp_prefix%%session_id%@table';\n  EXECUTE IMMEDIATE 'DROP TABLE %temp_prefix%%session_id%@table';\nEXCEPTION\n  WHEN OTHERS THEN\n    IF SQLCODE != -942 THEN\n      RAISE;\n    END IF;\nEND;
 oracle,#,%temp_prefix%%session_id%
 oracle,"CREATE INDEX @a ON @b (@c,@d) WHERE @e;","CREATE INDEX @a ON @b (CASE WHEN @e THEN @c END, CASE WHEN @e THEN @d END);"
+oracle,DROP INDEX IF EXISTS @index_name ON @table;,BEGIN\n  EXECUTE IMMEDIATE 'DROP INDEX @index_name';\nEXCEPTION\n  WHEN OTHERS THEN\n    IF SQLCODE != -1418 THEN\n      RAISE;\n    END IF;\nEND;
+oracle,DROP INDEX @index_name ON @table;,DROP INDEX @index_name;
 oracle,<hash><hash>,##
 oracle,SELECT TOP @([0-9]+)rows @a;,SELECT @a FETCH FIRST @rows ROWS ONLY;
 oracle,(SELECT TOP @([0-9]+)rows @a),(SELECT @a FETCH FIRST @rows ROWS ONLY)
@@ -227,6 +229,10 @@ postgresql,.dbo.,.
 postgresql,CREATE TABLE #@table (@definition),CREATE TEMP TABLE @table (@definition)
 postgresql,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE INDEX @index_name ON @table (@variable);\nCLUSTER @table USING @index_name;
 postgresql,CREATE UNIQUE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE UNIQUE INDEX @index_name ON @table (@variable);\nCLUSTER @table USING @index_name;
+postgresql,DROP INDEX IF EXISTS @index_name ON @schema.@table;,DROP INDEX IF EXISTS @schema.@index_name;
+postgresql,DROP INDEX IF EXISTS @index_name ON @table;,DROP INDEX IF EXISTS @index_name;
+postgresql,DROP INDEX @index_name ON @schema.@table;,DROP INDEX @schema.@index_name;
+postgresql,DROP INDEX @index_name ON @table;,DROP INDEX @index_name;
 postgresql,PRIMARY KEY NONCLUSTERED,PRIMARY KEY
 postgresql,DATETIME,TIMESTAMP
 postgresql,DATETIME2,TIMESTAMP
@@ -252,6 +258,10 @@ postgresql,"<token1>",ADD COLUMN
 postgresql,"<token2>",ADD COLUMN
 postgresql,ADD COLUMN COLUMN,ADD COLUMN
 postgresql,ADD COLUMN CONSTRAINT,ADD CONSTRAINT
+postgresql,ADD COLUMN PRIMARY KEY,ADD PRIMARY KEY
+postgresql,ADD COLUMN UNIQUE,ADD UNIQUE
+postgresql,ADD COLUMN FOREIGN KEY,ADD FOREIGN KEY
+postgresql,ADD COLUMN CHECK,ADD CHECK
 redshift,...@([0-9]+|y)a,xxx@a
 redshift,"AS drvd(@a)","AS drvd(<start>@a)"
 redshift,"<start>@a, @b)","<start>@a, <start>@b)"
@@ -264,6 +274,7 @@ redshift,TRY_CAST(@a),CAST(@a)
 redshift,"IIF(@condition, @whentrue, @whenfalse)","CASE WHEN @condition THEN @whentrue ELSE @whenfalse END"
 redshift,CREATE INDEX @index_name ON @table (@variable);,-- redshift does not support indexes
 redshift,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,-- redshift does not support indexes
+redshift,DROP INDEX @index_name;,-- redshift does not support indexes
 redshift,"OVER (@a ORDER BY @b DESC)","OVER (@a O*D*R B* @b DESC ROWS UNBOUNDED PRECEDING)"
 redshift,"OVER (@a ORDER BY @b ASC)","OVER (@a O*D*R B* @b ASC ROWS UNBOUNDED PRECEDING)"
 redshift,"OVER (@a ORDER BY @((?!.*ROWS).*)b)","OVER (@a O*D*R B* @b ROWS UNBOUNDED PRECEDING)"
@@ -453,6 +464,15 @@ redshift,^,#
 redshift,"CONVERT(DATE, @a)","CAST(@a as DATE)"
 redshift,"CONVERT(TIMESTAMPTZ, @a)","CONVERT(TIMESTAMP WITH TIME ZONE, @a)"
 redshift,UPDATE STATISTICS @a;,ANALYZE @a;
+redshift,"ALTER TABLE @table ADD @a, @b;","ALTER TABLE @table ADD @a; ALTER TABLE @table ADD @b;"
+redshift,"ALTER TABLE @table ADD @a;","ALTER TABLE @table <token1> @a;"
+redshift,"<token1>",ADD COLUMN
+redshift,ADD COLUMN COLUMN,ADD COLUMN
+redshift,ADD COLUMN CONSTRAINT,ADD CONSTRAINT
+redshift,ADD COLUMN PRIMARY KEY,ADD PRIMARY KEY
+redshift,ADD COLUMN UNIQUE,ADD UNIQUE
+redshift,ADD COLUMN FOREIGN KEY,ADD FOREIGN KEY
+redshift,ADD COLUMN CHECK,ADD CHECK
 pdw,...@([0-9]+|y)a,xxx@a
 pdw,CREATE INDEX @index_name ON #@table (@variable);,-- PDW does not support non-clustered index on temp tables.
 pdw,VARCHAR(MAX),VARCHAR(1000)
@@ -496,6 +516,7 @@ impala,TRY_CAST(@a),CAST(@a)
 impala,"IIF(@condition, @whentrue, @whenfalse)","CASE WHEN @condition THEN @whentrue ELSE @whenfalse END"
 impala,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,-- impala does not support indexes
 impala,CREATE INDEX @index_name ON @table (@variable);,-- impala does not support indexes
+impala,DROP INDEX @index_name;,-- impala does not support indexes
 impala,"CHARINDEX(@a,@b)","INSTR(@b,@a)"
 impala,COUNT_BIG(@a),COUNT(@a)
 impala,"LEFT(@str,@chars)","SUBSTR(@str,1,@chars)"
@@ -667,6 +688,7 @@ netezza,"IF OBJECT_ID('@table', 'U') IS NOT NULL DROP TABLE @table;",DROP TABLE 
 netezza,.dbo.,.
 netezza,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,-- netezza does not support indexes
 netezza,CREATE INDEX @index_name ON @table (@variable);,-- netezza does not support indexes
+netezza,DROP INDEX @index_name;,-- netezza does not support indexes
 netezza,PRIMARY KEY NONCLUSTERED,PRIMARY KEY
 netezza,VARCHAR(MAX),VARCHAR(1000)
 netezza,FLOAT,"FLOAT(6)"
@@ -709,6 +731,17 @@ bigquery,SELECT TOP @([0-9]+)rows @a;,SELECT @a LIMIT @rows;
 bigquery,(SELECT TOP @([0-9]+)rows @a),(SELECT @a LIMIT @rows)
 bigquery,SELECT DISTINCT TOP @([0-9]+)rows @a;,SELECT DISTINCT @a LIMIT @rows;
 bigquery,(SELECT DISTINCT TOP @([0-9]+)rows @a),(SELECT DISTINCT @a LIMIT @rows)
+bigquery,"ALTER TABLE @table ADD @a, @b;","alter table @table <token1> @a, <token2> @b;"
+bigquery,"<token2> @b, @c;","<token2> @b, <token2> @c;"
+bigquery,"ALTER TABLE @table ADD @a;","alter table @table <token1> @a;"
+bigquery,"<token1>",add column
+bigquery,"<token2>",add column
+bigquery,ADD COLUMN COLUMN,add column
+bigquery,ADD COLUMN CONSTRAINT,add constraint
+bigquery,ADD COLUMN PRIMARY KEY,add primary key
+bigquery,ADD COLUMN UNIQUE,add unique
+bigquery,ADD COLUMN FOREIGN KEY,add foreign key
+bigquery,ADD COLUMN CHECK,add check
 bigquery,"DATEDIFF(d,@start, @end)","DATE_DIFF(cast(@end as date), cast(@start as date), DAY)"
 bigquery,"DATEDIFF(dd,@start, @end)","DATE_DIFF(cast(@end as date), cast(@start as date), DAY)"
 bigquery,"DATEDIFF(day,@start, @end)","DATE_DIFF(cast(@end as date), cast(@start as date), DAY)"
@@ -718,6 +751,9 @@ bigquery,"DATEDIFF(yy,@start, @end)",(EXTRACT(YEAR from CAST(@end AS DATE)) - EX
 bigquery,"DATEDIFF(month,@start, @end)","((12 * EXTRACT(YEAR FROM CAST(@end AS DATE)) + EXTRACT(MONTH FROM CAST(@end AS DATE))) - (12 * EXTRACT(YEAR FROM CAST(@start AS DATE)) + EXTRACT(MONTH FROM CAST(@start AS DATE))) + IF(EXTRACT(DAY FROM CAST(@end AS DATE)) >= EXTRACT(DAY FROM CAST(@start AS DATE)), 0, -1))"
 bigquery,"DATEDIFF(mm,@start, @end)","((12 * EXTRACT(YEAR FROM CAST(@end AS DATE)) + EXTRACT(MONTH FROM CAST(@end AS DATE))) - (12 * EXTRACT(YEAR FROM CAST(@start AS DATE)) + EXTRACT(MONTH FROM CAST(@start AS DATE))) + IF(EXTRACT(DAY FROM CAST(@end AS DATE)) >= EXTRACT(DAY FROM CAST(@start AS DATE)), 0, -1))"
 bigquery,"DATEDIFF(m,@start, @end)","((12 * EXTRACT(YEAR FROM CAST(@end AS DATE)) + EXTRACT(MONTH FROM CAST(@end AS DATE))) - (12 * EXTRACT(YEAR FROM CAST(@start AS DATE)) + EXTRACT(MONTH FROM CAST(@start AS DATE))) + IF(EXTRACT(DAY FROM CAST(@end AS DATE)) >= EXTRACT(DAY FROM CAST(@start AS DATE)), 0, -1))"
+bigquery,"DATEDIFF(hour,@start, @end)","DATETIME_DIFF(DATETIME_TRUNC(CAST(@end AS DATETIME), HOUR), DATETIME_TRUNC(CAST(@start AS DATETIME), HOUR), HOUR)"
+bigquery,"DATEDIFF(minute,@start, @end)","DATETIME_DIFF(DATETIME_TRUNC(CAST(@end AS DATETIME), MINUTE), DATETIME_TRUNC(CAST(@start AS DATETIME), MINUTE), MINUTE)"
+bigquery,"DATEDIFF(second,@start, @end)","DATETIME_DIFF(DATETIME_TRUNC(CAST(@end AS DATETIME), SECOND), DATETIME_TRUNC(CAST(@start AS DATETIME), SECOND), SECOND)"
 bigquery,"DATEADD(d,@days,@date)","DATE_ADD(cast(@date as date), INTERVAL @days DAY)"
 bigquery,"DATEADD(dd,@days,@date)","DATE_ADD(cast(@date as date), INTERVAL @days DAY)"
 bigquery,"DATEADD(day,@days,@date)","DATE_ADD(cast(@date as date), INTERVAL @days DAY)"
@@ -727,6 +763,9 @@ bigquery,"DATEADD(month,@months,@date)","DATE_ADD(cast(@date as date), INTERVAL 
 bigquery,"DATEADD(yy,@years,@date)","DATE_ADD(@date, INTERVAL @years YEAR)"
 bigquery,"DATEADD(yyyy,@years,@date)","DATE_ADD(@date, INTERVAL @years YEAR)"
 bigquery,"DATEADD(year,@years,@date)","DATE_ADD(@date, INTERVAL @years YEAR)"
+bigquery,"DATEADD(second,@seconds,@datetime)","DATETIME_ADD(CAST(@datetime AS DATETIME), INTERVAL @seconds SECOND)"
+bigquery,"DATEADD(minute,@minutes,@datetime)","DATETIME_ADD(CAST(@datetime AS DATETIME), INTERVAL @minutes MINUTE)"
+bigquery,"DATEADD(hour,@hours,@datetime)","DATETIME_ADD(CAST(@datetime AS DATETIME), INTERVAL @hours HOUR)"
 bigquery,INTERVAL @(-?[0-9]+)a.0,INTERVAL @a
 bigquery,CAST(@a AS VARCHAR) + @b(@c),"CONCAT(CAST(@a AS VARCHAR), @b(@c))"
 bigquery,@([a-z]+)a(@b) + CAST(@c AS VARCHAR),"CONCAT(@a(@b), CAST(@c AS VARCHAR))"
@@ -852,6 +891,9 @@ sqlite,"DATEDIFF(year,@start, @end)","(STRFTIME('%Y', @end, 'unixepoch') - STRFT
 sqlite,"DATEDIFF(yyyy,@start, @end)","(STRFTIME('%Y', @end, 'unixepoch') - STRFTIME('%Y', @start, 'unixepoch'))"
 sqlite,"DATEDIFF(yy,@start, @end)","(STRFTIME('%Y', @end, 'unixepoch') - STRFTIME('%Y', @start, 'unixepoch'))"
 sqlite,"DATEDIFF(MONTH,@start, @end)","((STRFTIME('%Y', @end, 'unixepoch')*12 + STRFTIME('%m', @end, 'unixepoch')) - (STRFTIME('%Y', @start, 'unixepoch')*12 + STRFTIME('%m', @start, 'unixepoch')) + (CASE WHEN STRFTIME('%d', @end, 'unixepoch') >= STRFTIME('%d', @start, 'unixepoch') then 0 else -1 end))"
+sqlite,"DATEDIFF(hour,@start, @end)","((STRFTIME('%s', STRFTIME('%Y-%m-%d %H:00:00', @end, 'unixepoch')) - STRFTIME('%s', STRFTIME('%Y-%m-%d %H:00:00', @start, 'unixepoch'))) / 3600)"
+sqlite,"DATEDIFF(minute,@start, @end)","((STRFTIME('%s', STRFTIME('%Y-%m-%d %H:%M:00', @end, 'unixepoch')) - STRFTIME('%s', STRFTIME('%Y-%m-%d %H:%M:00', @start, 'unixepoch'))) / 60)"
+sqlite,"DATEDIFF(second,@start, @end)","(STRFTIME('%s', @end, 'unixepoch') - STRFTIME('%s', @start, 'unixepoch'))"
 sqlite,"JULIANDAY('@literal', 'unixepoch')","JULIANDAY(CAST(STRFTIME('%s', SUBSTR(CAST('@literal' AS TEXT), 1, 4) || '-' || SUBSTR(CAST('@literal' AS TEXT), 5, 2) || '-' || SUBSTR(CAST('@literal' AS TEXT), 7)) AS REAL), 'unixepoch')"
 sqlite,"STRFTIME('%Y', '@literal', 'unixepoch')","CAST(SUBSTR('@literal', 1, 4) AS REAL)"
 sqlite,"STRFTIME('%m', '@literal', 'unixepoch')","CAST(SUBSTR('@literal', 5, 2) AS REAL)"
@@ -892,6 +934,8 @@ sqlite,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE INDEX @i
 sqlite,CREATE UNIQUE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE UNIQUE INDEX @index_name ON @table (@variable);
 sqlite,CREATE INDEX @index_name ON @schema.@table (@variable);,CREATE INDEX @index_name ON @table (@variable);
 sqlite,CREATE UNIQUE INDEX @index_name ON @schema.@table (@variable);,CREATE UNIQUE INDEX @index_name ON @table (@variable);
+sqlite,DROP INDEX IF EXISTS @index_name ON @table;,DROP INDEX IF EXISTS @index_name;
+sqlite,DROP INDEX @index_name ON @table;,DROP INDEX @index_name;
 sqlite,DROP INDEX @schema.@index_name;,DROP INDEX @index_name;
 sqlite,PRIMARY KEY NONCLUSTERED,PRIMARY KEY
 sqlite,VARCHAR(@a),TEXT
@@ -926,6 +970,7 @@ hive,"IIF(@condition, @whentrue, @whenfalse)","CASE WHEN @condition THEN @whentr
 hive,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,-- hive does not support indexes
 hive,CREATE INDEX @index_name ON @table (@variable);,-- hive does not support indexes
 hive,CREATE INDEX @index_name ON @table (@variable) WHERE @c;,-- hive does not support indexes
+hive,DROP INDEX @index_name;,-- hive does not support indexes
 hive,"CHARINDEX(@a,@b)","INSTR(@b,@a)"
 hive,COUNT_BIG(@a),COUNT(@a)
 hive,"LEFT(@str,@chars)","SUBSTR(@str,1,@chars)"
@@ -1088,6 +1133,7 @@ spark,\"@a\",`@a`
 spark,+ '@a',|| '@a'
 spark,'@a' +,'@a' ||
 spark,CREATE INDEX @index_name ON @table (@variable);,-- spark does not support indexes
+spark,DROP INDEX @index_name;,-- spark does not support indexes
 spark,"ROUND(@a,@b)","ROUND(CAST(@a AS DOUBLE),@b)"
 spark,"HASHBYTES('MD5',@a)","MD5(@a)"
 spark,"CONVERT(VARBINARY, CONCAT('0x', @a), 1)","CAST(CONCAT('x', @a) AS BIT(32))"
@@ -1142,6 +1188,17 @@ spark,(SELECT DISTINCT TOP @([0-9]+)rows @a),(SELECT DISTINCT @a LIMIT @rows)
 spark,"WITH @cte AS (SELECT @s1 '@literal' @s2)","WITH @cte AS (SELECT @s1 CAST('@literal' as STRING) @s2)"
 spark,UPDATE STATISTICS @a;,ANALYZE TABLE @a COMPUTE STATISTICS;
 spark,"SELECT @columns FROM (@a) @x,(@b) @y;","SELECT @columns FROM (@a) @x cross join (@b) @y;"
+spark,"ALTER TABLE @table ADD @a, @b;","ALTER TABLE @table <token1> (@a, @b);"
+spark,"ALTER TABLE @table ADD @a;","ALTER TABLE @table <token2> @a;"
+spark,"<token1>",ADD COLUMNS
+spark,"<token2>",ADD COLUMN
+spark,"ADD COLUMNS (COLUMN","ADD COLUMNS ("
+spark,ADD COLUMN COLUMN,ADD COLUMN
+spark,ADD COLUMN CONSTRAINT,ADD CONSTRAINT
+spark,ADD COLUMN PRIMARY KEY,ADD PRIMARY KEY
+spark,ADD COLUMN UNIQUE,ADD UNIQUE
+spark,ADD COLUMN FOREIGN KEY,ADD FOREIGN KEY
+spark,ADD COLUMN CHECK,ADD CHECK
 spark,"ALTER TABLE @table ADD COLUMN @([\w_-]+)column @type DEFAULT @default;","ALTER TABLE @table ADD COLUMN @column @type; \nALTER TABLE @table SET TBLPROPERTIES('delta.feature.allowColumnDefaults' = 'supported'); \nALTER TABLE @table ALTER COLUMN @column SET DEFAULT @default;"
 spark,"CAST(@a AS DATE)","IF(try_cast(@a AS DATE) IS NULL, to_date(cast(@a AS STRING), 'yyyyMMdd'), try_cast(@a AS DATE))"
 spark,"DATEADD(@part,@amount,@([0-9a-zA-Z_]+_date)date)","CAST(DATEA##(@part,@amount,@date) AS DATE)"
@@ -1174,6 +1231,8 @@ sqlite extended,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE
 sqlite extended,CREATE UNIQUE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE UNIQUE INDEX @index_name ON @table (@variable);
 sqlite extended,CREATE INDEX @index_name ON @schema.@table (@variable);,CREATE INDEX @index_name ON @table (@variable);
 sqlite extended,CREATE UNIQUE INDEX @index_name ON @schema.@table (@variable);,CREATE UNIQUE INDEX @index_name ON @table (@variable);
+sqlite extended,DROP INDEX IF EXISTS @index_name ON @table;,DROP INDEX IF EXISTS @index_name;
+sqlite extended,DROP INDEX @index_name ON @table;,DROP INDEX @index_name;
 sqlite extended,DROP INDEX @schema.@index_name;,DROP INDEX @index_name;
 sqlite extended,PRIMARY KEY NONCLUSTERED,PRIMARY KEY
 sqlite extended,VARCHAR(@a),TEXT
@@ -1221,6 +1280,9 @@ duckdb,"DATEDIFF(yy,@start, @end)",(EXTRACT(YEAR FROM CAST(@end AS DATE)) - EXTR
 duckdb,"DATEDIFF(month,@start, @end)","(extract(year from age(CAST(@end AS DATE), CAST(@start AS DATE)))*12 + extract(month from age(CAST(@end AS DATE), CAST(@start AS DATE))))"
 duckdb,"DATEDIFF(mm,@start, @end)","(extract(year from age(CAST(@end AS DATE), CAST(@start AS DATE)))*12 + extract(month from age(CAST(@end AS DATE), CAST(@start AS DATE))))"
 duckdb,"DATEDIFF(m,@start, @end)","(extract(year from age(CAST(@end AS DATE), CAST(@start AS DATE)))*12 + extract(month from age(CAST(@end AS DATE), CAST(@start AS DATE))))"
+duckdb,"DATEDIFF(hour,@start, @end)","DATE_DIFF('hour', CAST(@start AS TIMESTAMP), CAST(@end AS TIMESTAMP))"
+duckdb,"DATEDIFF(minute,@start, @end)","DATE_DIFF('minute', CAST(@start AS TIMESTAMP), CAST(@end AS TIMESTAMP))"
+duckdb,"DATEDIFF(second,@start, @end)","DATE_DIFF('second', CAST(@start AS TIMESTAMP), CAST(@end AS TIMESTAMP))"
 duckdb,"CONVERT(VARCHAR,@date,112)","STRFTIME(@date, '%Y%m%d')"
 duckdb,GETDATE(),CURRENT_DATE
 duckdb,"CONVERT(DATE, @a)","CAST(@a AS DATE)"
@@ -1265,6 +1327,10 @@ duckdb,.dbo.,.
 duckdb,CREATE TABLE #@table (@definition),CREATE TEMP TABLE @table (@definition)
 duckdb,CREATE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE INDEX @index_name ON @table (@variable);
 duckdb,CREATE UNIQUE CLUSTERED INDEX @index_name ON @table (@variable);,CREATE UNIQUE INDEX @index_name ON @table (@variable);
+duckdb,DROP INDEX IF EXISTS @index_name ON @schema.@table;,DROP INDEX IF EXISTS @schema.@index_name;
+duckdb,DROP INDEX IF EXISTS @index_name ON @table;,DROP INDEX IF EXISTS @index_name;
+duckdb,DROP INDEX @index_name ON @schema.@table;,DROP INDEX @schema.@index_name;
+duckdb,DROP INDEX @index_name ON @table;,DROP INDEX @index_name;
 duckdb,PRIMARY KEY NONCLUSTERED,PRIMARY KEY
 duckdb,DATETIME,TIMESTAMP
 duckdb,DATETIME2,TIMESTAMP
@@ -1315,6 +1381,18 @@ snowflake,DAY(@date),EXTRACT(DAY FROM @date)
 snowflake,"DATEPART(YEAR, @date)",EXTRACT(YEAR FROM @date)
 snowflake,"DATEPART(MONTH, @date)",EXTRACT(MONTH FROM @date)
 snowflake,"DATEPART(DAY, @date)",EXTRACT(DAY FROM @date)
+snowflake,"DATEADD(m,@n,@date)","DATEADD(month,@n,@date)"
+snowflake,"DATEADD(qq,@n,@date)","DATEADD(quarter,@n,@date)"
+snowflake,"DATEADD(ww,@n,@date)","DATEADD(week,@n,@date)"
+snowflake,"DATEADD(n,@n,@date)","DATEADD(minute,@n,@date)"
+snowflake,"DATEADD(ss,@n,@date)","DATEADD(second,@n,@date)"
+snowflake,"DATEADD(mcs,@n,@date)","DATEADD(microsecond,@n,@date)"
+snowflake,"DATEDIFF(m,@start,@end)","DATEDIFF(month,@start,@end)"
+snowflake,"DATEDIFF(qq,@start,@end)","DATEDIFF(quarter,@start,@end)"
+snowflake,"DATEDIFF(ww,@start,@end)","DATEDIFF(week,@start,@end)"
+snowflake,"DATEDIFF(n,@start,@end)","DATEDIFF(minute,@start,@end)"
+snowflake,"DATEDIFF(ss,@start,@end)","DATEDIFF(second,@start,@end)"
+snowflake,"DATEDIFF(mcs,@start,@end)","DATEDIFF(microsecond,@start,@end)"
 snowflake,EOMONTH(@date),last_day(@date)
 snowflake,STDEV(@a),STDDEV(@a)
 snowflake,VAR(@a),VARIANCE(@a)
@@ -1449,3 +1527,46 @@ iris,NEWID(),$TSQL_NEWID()
 iris,RAND(),$TSQL_NEWID()
 iris,CREATE TABLE @a AS (@b) ORDER BY @c;,CREATE TABLE @a AS @b ORDER BY @c;
 iris,CREATE TABLE @a AS (@b ORDER BY @c);,CREATE TABLE @a AS @b ORDER BY @c;
+iris,;," __ENDGB__ __SEMI__"
+iris,HAVING," __ENDGB__ __HAVING__"
+iris,ORDER BY," __ENDGB__ __ORDERBY__"
+iris,UNION," __ENDGB__ __UNION__"
+iris,"GROUP BY @a __ENDGB__","__GB_DONE__ __GB_WRAP__(@a) __ENDGB__"
+iris,"GROUP BY @a )","__GB_DONE__ __GB_WRAP__(@a))"
+iris,"__GB_WRAP__(@a, @b)","%EXACT(@a), __GB_WRAP__(@b)"
+iris,"__GB_WRAP__(@a)","%EXACT(@a)"
+iris,__GB_DONE__,GROUP BY
+iris,"__ENDGB__ __SEMI__",;
+iris,"__ENDGB__ __HAVING__",HAVING
+iris,"__ENDGB__ __ORDERBY__",ORDER BY
+iris,"__ENDGB__ __UNION__",UNION
+iris,FROM,"__ENDSD__ __FROM__"
+iris,INTO,"__ENDSD__ __INTO__"
+iris,;,"__ENDSD__ __SEMI__"
+iris,"SELECT DISTINCT TOP (@n) @a __ENDSD__","__SD_DONE__ TOP (@n) __SD_WRAP__(@a) __ENDSD__"
+iris,"SELECT DISTINCT @a __ENDSD__","__SD_DONE__ __SD_WRAP__(@a) __ENDSD__"
+iris,"SELECT DISTINCT @a )","__SD_DONE__ __SD_WRAP__(@a))"
+iris,"__SD_WRAP__(@a, @b)","__SD_ITEM__(@a), __SD_WRAP__(@b)"
+iris,"__SD_WRAP__(@a)","__SD_ITEM__(@a)"
+iris,"__SD_ITEM__(*)",*
+iris,"__SD_ITEM__(@t.*)",@t.*
+iris,"__SD_ITEM__(@a AS @b)","%EXACT(@a) AS @b"
+iris,"__SD_ITEM__(NULL)",NULL
+iris,"__SD_ITEM__(@a END)","%EXACT(@a END)"
+iris,"__SD_ITEM__(@a(@b))","%EXACT(@a(@b))"
+iris,"__SD_ITEM__((@a))","%EXACT((@a))"
+iris,"__SD_ITEM__(@a + @b)","%EXACT(@a + @b)"
+iris,"__SD_ITEM__(@a - @b)","%EXACT(@a - @b)"
+iris,"__SD_ITEM__(@a * @b)","%EXACT(@a * @b)"
+iris,"__SD_ITEM__(@a / @b)","%EXACT(@a / @b)"
+iris,"__SD_ITEM__(@a || @b)","%EXACT(@a || @b)"
+iris,"__SD_ITEM__(-@a)","%EXACT(-@a)"
+iris,"__SD_ITEM__(@s.@t.@c)","%EXACT(@s.@t.@c) AS @c"
+iris,"__SD_ITEM__(@t.@c)","%EXACT(@t.@c) AS @c"
+iris,"__SD_ITEM__(@c)","%EXACT(@c) AS @c"
+iris,"%EXACT(%EXACT(@a))","%EXACT(@a)"
+iris,__SD_DONE__,SELECT DISTINCT
+iris,"__ENDSD__ __FROM__",FROM
+iris,"__ENDSD__ __INTO__",INTO
+iris,"__ENDSD__ __SEMI__",;
+iris,TRUNCATE TABLE @a;,DELETE FROM @a;

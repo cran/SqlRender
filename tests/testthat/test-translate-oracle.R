@@ -30,7 +30,7 @@ test_that("translate sql server -> Oracle DATEDIFF", {
   )
   expect_equal_ignore_spaces(
     sql,
-    "SELECT EXTRACT(SECOND FROM (drug_era_end_date - drug_era_start_date)) FROM drug_era;"
+    "SELECT ROUND((CAST(drug_era_end_date AS DATE) - CAST(drug_era_start_date AS DATE)) * 86400) FROM drug_era;"
   )
 
   sql <- translate("SELECT DATEDIFF(minute,drug_era_start_date,drug_era_end_date) FROM drug_era;",
@@ -38,7 +38,7 @@ test_that("translate sql server -> Oracle DATEDIFF", {
   )
   expect_equal_ignore_spaces(
     sql,
-    "SELECT EXTRACT(MINUTE FROM (drug_era_end_date - drug_era_start_date)) FROM drug_era;"
+    "SELECT ROUND((TRUNC(CAST(drug_era_end_date AS DATE), 'MI') - TRUNC(CAST(drug_era_start_date AS DATE), 'MI')) * 1440) FROM drug_era;"
   )
 
   sql <- translate("SELECT DATEDIFF(hour,drug_era_start_date,drug_era_end_date) FROM drug_era;",
@@ -46,7 +46,7 @@ test_that("translate sql server -> Oracle DATEDIFF", {
   )
   expect_equal_ignore_spaces(
     sql,
-    "SELECT EXTRACT(HOUR FROM (drug_era_end_date - drug_era_start_date)) FROM drug_era;"
+    "SELECT ROUND((TRUNC(CAST(drug_era_end_date AS DATE), 'HH24') - TRUNC(CAST(drug_era_start_date AS DATE), 'HH24')) * 24) FROM drug_era;"
   )
 })
 
@@ -109,6 +109,21 @@ test_that("translate sql server -> Oracle functional index", {
     sql,
     "CREATE INDEX name1 ON someTable (CASE WHEN someCondition THEN firstColumn END, CASE WHEN someCondition THEN secondColumn END);"
   )
+})
+
+test_that("translate sql server -> Oracle DROP INDEX IF EXISTS", {
+  sql <- translate("DROP INDEX IF EXISTS idx_1 ON my_schema.my_table;", targetDialect = "oracle")
+  expect_equal_ignore_spaces(
+    sql,
+    "BEGIN\n  EXECUTE IMMEDIATE 'DROP INDEX idx_1';\nEXCEPTION\n  WHEN OTHERS THEN\n    IF SQLCODE != -1418 THEN\n      RAISE;\n    END IF;\nEND;"
+  )
+})
+
+test_that("translate sql server -> Oracle DROP INDEX ON", {
+  sql <- translate("DROP INDEX idx_1 ON my_schema.my_table;", targetDialect = "oracle")
+  expect_equal_ignore_spaces(sql, "DROP INDEX idx_1;")
+  sql <- translate("DROP INDEX idx_1 ON #my_temp;", targetDialect = "oracle", tempEmulationSchema = "temp_schema")
+  expect_equal_ignore_spaces(sql, "DROP INDEX idx_1;")
 })
 
 test_that("translate sql server -> Oracle USE", {

@@ -213,6 +213,26 @@ test_that("translate sql server -> DuckDB DATEDIFF month date fields", {
   )
 })
 
+test_that("translate sql server -> DuckDB DATEDIFF hour, minute, second", {
+  sql <- translate("SELECT DATEDIFF(hour, visit_start_datetime, visit_end_datetime) FROM visit_occurrence;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(
+    sql,
+    "SELECT DATE_DIFF('hour', CAST(visit_start_datetime AS TIMESTAMP), CAST(visit_end_datetime AS TIMESTAMP)) FROM visit_occurrence;"
+  )
+
+  sql <- translate("SELECT DATEDIFF(minute, visit_start_datetime, visit_end_datetime) FROM visit_occurrence;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(
+    sql,
+    "SELECT DATE_DIFF('minute', CAST(visit_start_datetime AS TIMESTAMP), CAST(visit_end_datetime AS TIMESTAMP)) FROM visit_occurrence;"
+  )
+
+  sql <- translate("SELECT DATEDIFF(second, visit_start_datetime, visit_end_datetime) FROM visit_occurrence;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(
+    sql,
+    "SELECT DATE_DIFF('second', CAST(visit_start_datetime AS TIMESTAMP), CAST(visit_end_datetime AS TIMESTAMP)) FROM visit_occurrence;"
+  )
+})
+
 test_that("translate sql server -> DuckDB CEILING", {
   sql <- translate("SELECT CEILING(0.1);", targetDialect = "duckdb")
   expect_equal_ignore_spaces(sql, "SELECT CEILING(0.1);")
@@ -261,4 +281,20 @@ test_that("translate sql server -> DuckDB ALTER TABLE ADD multiple", {
 test_that("translate sql server -> DuckDB ALTER TABLE ALTER COLUMN", {
   sql <- translate("ALTER TABLE my_table ALTER COLUMN a BIGINT;", targetDialect = "duckdb")
   expect_equal_ignore_spaces(sql, "ALTER TABLE my_table ALTER a TYPE BIGINT;")
+})
+
+test_that("translate sql server -> DuckDB DROP INDEX IF EXISTS", {
+  sql <- translate("DROP INDEX IF EXISTS idx_1 ON my_schema.my_table;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(sql, "DROP INDEX IF EXISTS my_schema.idx_1;")
+  sql <- translate("DROP INDEX IF EXISTS idx_1 ON my_table;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(sql, "DROP INDEX IF EXISTS idx_1;")
+  sql <- translate("DROP INDEX IF EXISTS idx_1 ON #my_temp;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(sql, "DROP INDEX IF EXISTS idx_1;")
+})
+
+test_that("translate sql server -> DuckDB DROP INDEX ON", {
+  sql <- translate("DROP INDEX idx_1 ON my_schema.my_table;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(sql, "DROP INDEX my_schema.idx_1;")
+  sql <- translate("DROP INDEX idx_1 ON my_table;", targetDialect = "duckdb")
+  expect_equal_ignore_spaces(sql, "DROP INDEX idx_1;")
 })

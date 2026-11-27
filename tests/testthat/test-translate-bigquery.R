@@ -215,6 +215,46 @@ test_that("translate sql server -> bigquery DATEADD non-integer", {
   )
 })
 
+test_that("translate sql server -> bigquery DATEDIFF hour, minute, second", {
+  sql <- translate("SELECT DATEDIFF(hour, visit_start_datetime, visit_end_datetime) FROM visit_occurrence;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(
+    sql,
+    "select DATETIME_DIFF(DATETIME_TRUNC(CAST(visit_end_datetime AS DATETIME), HOUR), DATETIME_TRUNC(CAST(visit_start_datetime AS DATETIME), HOUR), HOUR) from visit_occurrence;"
+  )
+
+  sql <- translate("SELECT DATEDIFF(minute, visit_start_datetime, visit_end_datetime) FROM visit_occurrence;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(
+    sql,
+    "select DATETIME_DIFF(DATETIME_TRUNC(CAST(visit_end_datetime AS DATETIME), MINUTE), DATETIME_TRUNC(CAST(visit_start_datetime AS DATETIME), MINUTE), MINUTE) from visit_occurrence;"
+  )
+
+  sql <- translate("SELECT DATEDIFF(second, visit_start_datetime, visit_end_datetime) FROM visit_occurrence;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(
+    sql,
+    "select DATETIME_DIFF(DATETIME_TRUNC(CAST(visit_end_datetime AS DATETIME), SECOND), DATETIME_TRUNC(CAST(visit_start_datetime AS DATETIME), SECOND), SECOND) from visit_occurrence;"
+  )
+})
+
+test_that("translate sql server -> bigquery DATEADD hour, minute, second", {
+  sql <- translate("SELECT DATEADD(hour, 2, visit_start_datetime) FROM visit_occurrence;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(
+    sql,
+    "select DATETIME_ADD(CAST(visit_start_datetime AS DATETIME), INTERVAL 2 HOUR) from visit_occurrence;"
+  )
+
+  sql <- translate("SELECT DATEADD(minute, -30, visit_start_datetime) FROM visit_occurrence;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(
+    sql,
+    "select DATETIME_ADD(CAST(visit_start_datetime AS DATETIME), INTERVAL -30 MINUTE) from visit_occurrence;"
+  )
+
+  sql <- translate("SELECT DATEADD(second, 90.0, visit_start_datetime) FROM visit_occurrence;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(
+    sql,
+    "select DATETIME_ADD(CAST(visit_start_datetime AS DATETIME), INTERVAL 90 SECOND) from visit_occurrence;"
+  )
+})
+
 test_that("translate sql server -> bigquery GETDATE", {
   sql <- translate("GETDATE()", targetDialect = "bigquery")
   expect_equal_ignore_spaces(sql, "CURRENT_DATE()")
@@ -383,6 +423,13 @@ test_that("translate sql server -> bigquery index not supported", {
   sql <- translate("CREATE INDEX idx_raw_4000 ON #raw_4000 (cohort_definition_id, subject_id, op_start_date);",
     targetDialect = "bigquery"
   )
+  expect_equal_ignore_spaces(sql, "-- bigquery does not support indexes")
+})
+
+test_that("translate sql server -> bigquery drop index not supported", {
+  sql <- translate("DROP INDEX IF EXISTS idx_1 ON my_schema.my_table;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(sql, "-- bigquery does not support indexes")
+  sql <- translate("DROP INDEX idx_1 ON #my_temp;", targetDialect = "bigquery")
   expect_equal_ignore_spaces(sql, "-- bigquery does not support indexes")
 })
 
@@ -563,4 +610,24 @@ test_that("translate sql server -> bigquery select into temp table", {
 test_that("translate sql server -> bigquery create temp table if not exists", {
   sql <- translate("CREATE TABLE IF NOT EXISTS #temp (x INT);", targetDialect = "bigquery", tempEmulationSchema = "ts")
   expect_equal_ignore_spaces(sql, sprintf("create table if not exists ts.%stemp (x INT64);", getTempTablePrefix()))
+})
+
+test_that("translate sql server -> bigquery ALTER TABLE ADD single", {
+  sql <- translate("ALTER TABLE my_table ADD a INT;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(sql, "alter table my_table add column a INT64;")
+})
+
+test_that("translate sql server -> bigquery ALTER TABLE ADD multiple", {
+  sql <- translate("ALTER TABLE my_table ADD a INT, b INT, c VARCHAR(255);", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(sql, "alter table my_table add column a INT64, add column b INT64, add column c STRING;")
+})
+
+test_that("translate sql server -> bigquery ALTER TABLE ADD COLUMN", {
+  sql <- translate("ALTER TABLE my_table ADD COLUMN a INT;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(sql, "alter table my_table add column a INT64;")
+})
+
+test_that("translate sql server -> bigquery ALTER TABLE ADD CONSTRAINT", {
+  sql <- translate("ALTER TABLE my_table ADD CONSTRAINT pk PRIMARY KEY (a) NOT ENFORCED;", targetDialect = "bigquery")
+  expect_equal_ignore_spaces(sql, "alter table my_table add constraint pk primary key (a) not enforced;")
 })
